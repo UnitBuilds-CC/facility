@@ -84,7 +84,7 @@ environment:
 
 | Field | Required | Contract |
 | --- | --- | --- |
-| `primary` | Yes | `github.com/owner/repository`; an HTTPS prefix and `.git` suffix are accepted and normalized. |
+| `primary` | Yes | `github.com/owner/repository`; an HTTPS prefix and `.git` suffix are accepted and normalized. Neither segment may be dots only, because the pair becomes a path component. |
 | `related` | No | Array in the same format; defaults to `[]`. |
 
 The primary repository owns `.facility.yml`, `.agents/`, and the story branch. Facility checks out
@@ -113,7 +113,9 @@ connected to the Facility project and available through its GitHub App installat
 
 Commands run from the primary repository path. They receive the declared project values and
 short-lived repository credentials. Command output becomes an environment event, with supplied
-secret values redacted before persistence.
+secret values redacted before persistence. A command working directory is resolved against the
+workspace root before it is checked, so a path that traverses outside that root fails with
+`workspace_path_invalid` instead of being resolved by the container.
 
 The setup checksum covers the exact manifest source and the primary checkout's current HEAD. A wake
 can skip `setup` when that checksum is unchanged, but it always runs `start`. `seed` is coupled to
