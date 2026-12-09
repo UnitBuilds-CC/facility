@@ -19,9 +19,11 @@ import { VercelWorkspaceRuntime } from "../src/workspaces/vercel.js";
  *
  * Two genuine disagreements are recorded as values rather than left untested. `stdin` is the open decision
  * in #455: the interface declares `stdin?: string`, the Docker and fake runtimes write it, and the Vercel
- * runtime rejects it. `resources` is older and quieter: only the Vercel runtime validates vCPU and memory
- * against the provider's real limits, so the same manifest is accepted by one runtime and refused by
- * another.
+ * runtime rejects it. `resources` is the second one: only the Vercel runtime enforces the provider's
+ * 2048 MiB-per-vCPU ratio, so a manifest that is legal on the other two is refused there. That asymmetry is
+ * documented at apps/docs/docs/reference/project-manifest.md:142-143, so it is a designed difference rather
+ * than a bug — which is precisely why it belongs in the matrix: it is the kind of rule a contributor breaks
+ * by accident, and nothing in the default tier asserted it.
  *
  * Capability checks need no live workspace, so they run against every provider. Lifecycle checks need a
  * booted workspace, and only the fake can run one without external services; Docker and Vercel belong to
@@ -139,17 +141,21 @@ describe.each(providers)("WorkspaceRuntime capabilities: $name", ({
     const validate = candidate as (input: Record<string, unknown>) => void;
     const attempt = (resources: Record<string, number>) => () =>
       validate({ id: "ws_x", image: "i", ports: [], resources });
-    // Omitting resources entirely falls back to the provider default of 2 vCPU / 4096 MiB. Supplying a
-    // cpu without its exact memory is refused rather than defaulted, which is the rule worth pinning:
-    // a manifest that half-specifies resources is accepted by the Docker and fake runtimes and rejected
-    // here.
+    // Only cases a real .facility.yml can produce. The manifest schema bounds cpu to an integer 1-32 and
+    // memory_mb to 512-65536 independently (project-environment.ts:62-68) and requires both, so out-of-range
+    // and half-specified pairs are unreachable here and testing them would only exercise a cast. What IS
+    // reachable is a legal manifest whose ratio Vercel refuses: apps/docs/docs/reference/project-manifest.md
+    // states "Vercel allocates exactly 2048 MiB per vCPU. It rejects mismatched pairs before committing a
+    // new workspace's configuration." That documented rule is what these cases pin.
     expect(() => validate({ id: "ws_x", image: "i", ports: [] })).not.toThrow();
     expect(attempt({ cpu: 2, memoryMb: 4_096 })).not.toThrow();
-    expect(attempt({ cpu: 2 })).toThrowError(WorkspaceRuntimeError);
-    expect(attempt({ cpu: 0 })).toThrowError(WorkspaceRuntimeError);
-    expect(attempt({ cpu: 33 })).toThrowError(WorkspaceRuntimeError);
-    expect(attempt({ cpu: 1.5 })).toThrowError(WorkspaceRuntimeError);
-    // 2048 MiB per vCPU is the provider's own ratio, so an off-ratio memory must be refused, not rounded.
+    // The reference's own example pair.
+    expect(attempt({ cpu: 4, memoryMb: 8_192 })).not.toThrow();
+    // Upper bound is also on-ratio: 32 * 2048 = 65536.
+    expect(attempt({ cpu: 32, memoryMb: 65_536 })).not.toThrow();
+    // In-range on both fields, off-ratio: legal for Docker, refused by Vercel before it commits config.
+    expect(attempt({ cpu: 2, memoryMb: 8_192 })).toThrowError(WorkspaceRuntimeError);
+    expect(attempt({ cpu: 1, memoryMb: 512 })).toThrowError(WorkspaceRuntimeError);
     expect(attempt({ cpu: 2, memoryMb: 4_095 })).toThrowError(WorkspaceRuntimeError);
   });
 });
