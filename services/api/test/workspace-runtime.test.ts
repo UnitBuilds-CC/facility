@@ -7,6 +7,7 @@ import type { CreateWorkspace, WorkspaceLocator } from "../src/workspaces/runtim
 import {
   exportWorkspaceBackup,
   previewGatewayPorts,
+  resolveWorkspaceCwd,
   restoreWorkspaceBackup,
   validateWorkspacePorts,
   WorkspaceRuntimeError,
@@ -172,6 +173,59 @@ describe("WorkspaceRuntime", () => {
       { port: { service: "app", port: 32_768 }, gatewayPort: 65_534 },
       { port: { service: "admin", port: 65_535 }, gatewayPort: 65_533 },
     ]);
+  });
+
+  it("resolves command cwds inside the workspace root by path, not by spelling", () => {
+    expect(resolveWorkspaceCwd("/workspace")).toBe("/workspace");
+    expect(resolveWorkspaceCwd("/workspace", ".")).toBe("/workspace");
+    expect(resolveWorkspaceCwd("/workspace", "repos/theam/facility")).toBe(
+      "/workspace/repos/theam/facility",
+    );
+    expect(resolveWorkspaceCwd("/workspace", "/workspace/repos/theam/facility/")).toBe(
+      "/workspace/repos/theam/facility",
+    );
+  });
+
+  it("rejects every command cwd that resolves outside the workspace root", () => {
+    const traversals = [
+      "/workspace/../etc",
+      "/workspace/./../../etc",
+      "/workspace/repos/../../etc",
+      "repos/../../outside",
+      "../outside",
+      "..",
+      "/etc",
+      "/",
+    ];
+    const accepted = traversals.filter((cwd) => {
+      try {
+        resolveWorkspaceCwd("/workspace", cwd);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    expect(accepted.join(", ")).toBe("");
+  });
+
+  it("agrees with the fake runtime on which relative cwds escape the workspace", async () => {
+    const { runtime, workspace } = await fixture();
+    const escaping = ["../outside", "repos/../../outside", ".."];
+    const disagreements: string[] = [];
+    for (const cwd of escaping) {
+      let contained = true;
+      try {
+        resolveWorkspaceCwd("/workspace", cwd);
+      } catch {
+        contained = false;
+      }
+      const rejectedByFake = await runtime.exec(workspace, { command: "pwd", cwd }).then(
+        () => false,
+        (error: unknown) => (error as { code?: string }).code === "workspace_path_invalid",
+      );
+      if (contained || !rejectedByFake) disagreements.push(cwd);
+    }
+    expect(disagreements.join(", ")).toBe("");
   });
 });
 
