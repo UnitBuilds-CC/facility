@@ -45,6 +45,15 @@ foreground process, including the worker and documentation site. It preserves
 existing `.env` values. See the
 [self-host quickstart](apps/docs/docs/self-host/quickstart.md) for details.
 
+`.gitattributes` normalises text to LF when Git writes a checkout, so every platform gets
+the same bytes the object store holds. This matters here because `biome` defaults to LF and
+covers `apps/**`, `services/**`, `packages/**`, `runner/**` and `infra/**`: a checkout that
+materialises CRLF reports every file as misformatted and stops `pnpm verify` at its first
+stage. It also keeps the extension-less busybox CGI fixtures under
+`services/api/test/fixtures/reference-project/` executable, because the workspace E2E tier
+copies those files byte-for-byte into a container. The attribute overrides a contributor's
+repository-wide `core.autocrlf`; no other setup step changes.
+
 The local UI is at `http://localhost:3400`, the API and MCP endpoint are at
 `http://localhost:4400`, and PostgreSQL listens on port 5461. Build the runner
 image before testing real Docker-backed story workspaces:
