@@ -508,7 +508,7 @@ function dockerNames(id: string) {
   };
 }
 
-function workspaceBootstrapCommand(input: CreateWorkspace) {
+export function workspaceBootstrapCommand(input: CreateWorkspace) {
   const gatewayToken = input.environment?.FACILITY_PREVIEW_GATEWAY_TOKEN;
   if ((input.ports?.length ?? 0) > 0 && (!gatewayToken || gatewayToken.length < 32)) {
     throw new WorkspaceRuntimeError(
@@ -523,7 +523,13 @@ function workspaceBootstrapCommand(input: CreateWorkspace) {
     "mkdir -p /workspace/.facility/home /workspace/.facility/claude /workspace/.facility/codex /workspace/.facility/docker",
     "chown -R node:node /workspace",
     "rm -f /var/run/docker.sock",
-    "dockerd --host=unix:///var/run/docker.sock --data-root=/workspace/.facility/docker --storage-driver=vfs >/workspace/.facility/dockerd.log 2>&1 &",
+    // vfs copies every layer, which dominates workspace disk use. The runtime image already ships
+    // fuse-overlayfs, so prefer it when the container can actually reach FUSE and keep vfs when it
+    // cannot. The chosen driver is recorded because a silent fallback looks identical to a slow story.
+    "storage=vfs",
+    "if [ -e /dev/fuse ] && command -v fuse-overlayfs >/dev/null 2>&1; then storage=fuse-overlayfs; fi",
+    "printf '%s\\n' \"$storage\" > /workspace/.facility/storage-driver",
+    'dockerd --host=unix:///var/run/docker.sock --data-root=/workspace/.facility/docker --storage-driver="$storage" >/workspace/.facility/dockerd.log 2>&1 &',
     "attempt=0; until docker info >/dev/null 2>&1; do attempt=$((attempt + 1)); test $attempt -lt 120; sleep 1; done",
     "chown root:node /var/run/docker.sock",
     "chmod 0660 /var/run/docker.sock",
