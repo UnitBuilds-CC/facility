@@ -35,12 +35,17 @@ export async function doctor(flags, version) {
   return result.ok ? 0 : 1;
 }
 
-function checkProjectManifest(dir) {
+export function checkProjectManifest(dir) {
   const path = join(dir, ".facility.yml");
   if (!existsSync(path)) return failed("start command", ".facility.yml is missing");
   const source = readFileSync(path, "utf8");
   if (!/^version:\s*1\s*$/m.test(source)) return failed("start command", "version must be 1");
-  if (!/^\s{2}primary:\s*["']?github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+["']?\s*$/m.test(source)) {
+  const primary =
+    /^\s{2}primary:\s*["']?github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)["']?\s*$/m.exec(source);
+  // Mirrors RepositoryName in services/api/src/workspaces/project-environment.ts: the pair becomes a
+  // checkout path under repos/, so a dot-only segment would escape the workspace root. doctor must not
+  // accept a manifest the server will reject.
+  if (!primary || /^\.{1,2}$/.test(primary[1]) || /^\.{1,2}$/.test(primary[2])) {
     return failed("start command", "repositories.primary must be github.com/owner/repository");
   }
   if (!/^\s{2}start:\s*["']?.+$/m.test(source)) return failed("start command", "environment.start is missing");
