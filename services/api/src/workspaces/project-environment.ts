@@ -23,6 +23,8 @@ import type {
   WorkspaceRuntime,
 } from "./runtime.js";
 
+const DotSegment = /^\.{1,2}$/;
+
 const RepositoryName = z
   .string()
   .min(3)
@@ -30,11 +32,19 @@ const RepositoryName = z
   .transform((value, context) => {
     const match =
       /^(?:https:\/\/)?github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?$/.exec(value);
-    if (!match) {
+    const [, owner, repository] = match ?? [];
+    if (!owner || !repository) {
       context.addIssue({ code: "custom", message: "must be github.com/owner/repository" });
       return z.NEVER;
     }
-    return `${match[1]}/${match[2]}`;
+    // Each segment is joined into the workspace path under `repos/`, and the pattern above admits
+    // the dot-only segments GitHub never issues, so `github.com/../..` would otherwise name a
+    // repository two levels above the workspace root.
+    if (DotSegment.test(owner) || DotSegment.test(repository)) {
+      context.addIssue({ code: "custom", message: "must be github.com/owner/repository" });
+      return z.NEVER;
+    }
+    return `${owner}/${repository}`;
   });
 
 const ServiceSchema = z
