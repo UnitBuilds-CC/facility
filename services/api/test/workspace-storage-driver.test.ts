@@ -46,8 +46,9 @@ describe.each(providers)("nested storage driver selection: $name", ({ name, buil
     expect(dockerd).toContain('--storage-driver="$storage"');
   });
 
-  it("probes for FUSE before choosing the faster driver", () => {
-    expect(trimmed.some((line) => line.includes("-e /dev/fuse"))).toBe(true);
+  it("probes for a usable FUSE device before choosing the faster driver", () => {
+    expect(trimmed.some((line) => line.includes("-c /dev/fuse"))).toBe(true);
+    expect(trimmed.some((line) => line.includes("-e /dev/fuse"))).toBe(false);
     expect(trimmed.some((line) => line.includes("command -v fuse-overlayfs"))).toBe(true);
     expect(trimmed.some((line) => line.includes("storage=fuse-overlayfs"))).toBe(true);
   });
