@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { mkdtemp, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -11,11 +11,12 @@ import {
   validateWorkspacePorts,
   WorkspaceRuntimeError,
 } from "../src/workspaces/runtime.js";
+import { removeTempTrees } from "./support/temp-tree.js";
 
 const roots: string[] = [];
 
 afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })));
+  await removeTempTrees(roots.splice(0));
 });
 
 async function fixture() {
