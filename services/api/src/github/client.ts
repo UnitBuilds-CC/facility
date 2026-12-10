@@ -151,6 +151,47 @@ export type GithubMaintainerTokenFactory = (input: {
   gitIdentity: GithubGitIdentity;
 }>;
 
+/**
+ * Reuse an installation token while it is valid. A token is scoped to one
+ * (app, installation, repository) triple, so a second client for the same triple needs no second mint.
+ * The app id is part of the key because project-selectable connections let two callers share an
+ * installation id under different GitHub App identities.
+ */
+const installationTokenCache = new Map<string, { expiresAtMs: number; token: string }>();
+const InstallationTokenSkewMs = 60_000;
+const InstallationTokenCacheLimit = 256;
+
+export function clearGithubInstallationTokenCache(): void {
+  installationTokenCache.clear();
+}
+
+async function repositoryInstallationToken(
+  app: App,
+  cacheKey: string,
+  installationId: number,
+  repositoryId: number,
+): Promise<string> {
+  const cached = installationTokenCache.get(cacheKey);
+  if (cached && cached.expiresAtMs - Date.now() > InstallationTokenSkewMs) return cached.token;
+  if (installationTokenCache.size >= InstallationTokenCacheLimit) {
+    for (const [key, value] of installationTokenCache) {
+      if (value.expiresAtMs <= Date.now()) installationTokenCache.delete(key);
+    }
+  }
+  const response = await app.octokit.request(
+    "POST /app/installations/{installation_id}/access_tokens",
+    { installation_id: installationId, repository_ids: [repositoryId] },
+  );
+  const token = response.data.token;
+  const expiresAt = response.data.expires_at;
+  if (typeof token !== "string" || token.length === 0) {
+    throw new Error("GitHub returned an unusable installation token");
+  }
+  const expiresAtMs = typeof expiresAt === "string" ? new Date(expiresAt).getTime() : Number.NaN;
+  if (Number.isFinite(expiresAtMs)) installationTokenCache.set(cacheKey, { expiresAtMs, token });
+  return token;
+}
+
 export function createGithubClientFactory(config: AppConfig, db?: FacilityDb): GithubClientFactory {
   if (db)
     return async (installationId, repositoryId) =>
@@ -171,12 +212,12 @@ export function createGithubClientFactory(config: AppConfig, db?: FacilityDb): G
     const client = (repositoryId == null
       ? await app.getInstallationOctokit(installationId)
       : new RestOctokit({
-          auth: (
-            await app.octokit.request("POST /app/installations/{installation_id}/access_tokens", {
-              installation_id: installationId,
-              repository_ids: [repositoryId],
-            })
-          ).data.token,
+          auth: await repositoryInstallationToken(
+            app,
+            `${config.githubAppId}|${installationId}|${repositoryId}`,
+            installationId,
+            repositoryId,
+          ),
         })) as unknown as Octokit;
     client.repositoryInstallationId = async (owner, repo) => {
       const result = await app.octokit.request("GET /repos/{owner}/{repo}/installation", {
