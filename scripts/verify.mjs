@@ -55,7 +55,7 @@ function step(label, command, args) {
 }
 
 function output(command, args) {
-  const result = spawnSync(command, args, { encoding: "utf8", ...shellOptions(args) });
+  const result = spawnSync(command, args, { encoding: "utf8", ...shellOptions(command, args) });
   if (result.error) throw result.error;
   if (result.status !== 0) {
     process.stderr.write(result.stderr ?? "");
@@ -65,7 +65,7 @@ function output(command, args) {
 }
 
 function run(command, args, { allowFailure = false } = {}) {
-  const result = spawnSync(command, args, { stdio: "inherit", ...shellOptions(args) });
+  const result = spawnSync(command, args, { stdio: "inherit", ...shellOptions(command, args) });
   if (result.error) throw result.error;
   if (!allowFailure && result.status !== 0) process.exit(result.status ?? 1);
 }

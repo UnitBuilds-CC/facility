@@ -22,7 +22,7 @@ for (const testFile of apiTests) {
 function run(command, args, database) {
   const result = spawnSync(command, args, {
     encoding: "utf8",
-    ...shellOptions(args),
+    ...shellOptions(command, args),
     env: {
       ...process.env,
       DATABASE_URL: `postgres://facility:facility@127.0.0.1:5461/${database}`,
