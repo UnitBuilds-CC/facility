@@ -638,12 +638,12 @@ export class PreviewWorkspaceGitApplicator {
       ["rev-parse", "--show-toplevel"],
       candidateFailure,
     );
-    if (top.stdout.trim() !== result.stdout.trim())
+    if (!samePreviewCheckoutPath(top.stdout, result.stdout))
       throw new PreviewConvergenceError(
         "preview_submodule_checkout_unsafe",
         "A preview Git directory points at another worktree.",
         false,
-        { path: cwd },
+        { path: cwd, toplevel: top.stdout.trim(), checkout: result.stdout.trim() },
       );
     this.validatedCheckouts.set(cwd, result.stdout.trim());
     return result.stdout.trim();
@@ -1342,6 +1342,30 @@ const candidateFailure = {
 
 function paths(value: string) {
   return value.split("\0").filter(Boolean);
+}
+
+/**
+ * Git and Node name the same directory differently on Windows: `rev-parse --show-toplevel` prints forward
+ * slashes while `path.realpathSync` prints backslashes, so comparing the two raw strings rejects every
+ * checkout on that platform. Both sides go through one canonical form instead.
+ *
+ * Purely lexical on purpose: the values originate inside the workspace runtime and need not exist on this
+ * host, so a `realpathSync` here would throw on container paths. Only a drive spec — a component ending in
+ * a colon, which git may print lowercased — is case-folded, so POSIX paths keep their case sensitivity and a
+ * genuine directory mismatch still fails the comparison.
+ */
+export function samePreviewCheckoutPath(left: string, right: string): boolean {
+  return canonicalCheckoutPath(left) === canonicalCheckoutPath(right);
+}
+
+function canonicalCheckoutPath(value: string): string {
+  return value
+    .trim()
+    .replace(/[/\\]+/g, "/")
+    .replace(/\/+$/, "")
+    .split("/")
+    .map((part) => (part.endsWith(":") ? part.toUpperCase() : part))
+    .join("/");
 }
 
 function workspaceLocator(row: typeof workspaces.$inferSelect): WorkspaceLocator {
