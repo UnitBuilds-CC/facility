@@ -54,7 +54,7 @@ describe.each(providers)("nested storage driver selection: $name", ({ name, buil
   });
 
   it("keeps vfs as the fallback so a host without FUSE still starts", () => {
-    const probe = trimmed.findIndex((line) => line === "storage=vfs");
+    const probe = trimmed.indexOf("storage=vfs");
     const chosen = trimmed.findIndex((line) => line.includes("storage=fuse-overlayfs"));
     expect(probe).toBeGreaterThan(-1);
     expect(chosen).toBeGreaterThan(-1);
