@@ -121,6 +121,15 @@ therefore cannot reuse runc process state from an earlier VM, while Docker's per
 in `/workspace/.facility/docker`. Container restart policies still apply: a container deliberately
 stopped with `unless-stopped` remains stopped. A missing or malformed boot ID prevents startup.
 
+Both workspace providers start the nested daemon on a copy-on-write store when they can. Bootstrap uses
+`fuse-overlayfs`, which the workspace image already ships, when `/dev/fuse` is a character device and the
+helper is installed, and falls back to `vfs` otherwise, so a host without FUSE keeps starting. A directory
+or ordinary file at that path does not count: mounting a host device that is absent leaves one there, and
+the daemon cannot open it. The driver
+actually selected is written to `/workspace/.facility/storage-driver` before the daemon launches. A
+workspace that fell back therefore reports it from its own volume instead of leaving an operator to infer
+the difference from slow image assembly or unusual disk growth.
+
 Vercel agent commands start once and emit sequenced output and exit events to both a live stream
 and a durable journal in their workspace. An exit event can complete observation even when the
 provider's status endpoint is unavailable. If streaming disconnects, Facility reads the journal

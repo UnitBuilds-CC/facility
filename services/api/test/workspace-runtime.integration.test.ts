@@ -549,7 +549,18 @@ describe.skipIf(!enabled)("DockerWorkspaceRuntime integration", () => {
         command: "sh",
         args: ["-lc", "printf '%s|' \"$(id -un)\"; docker info --format '{{.Driver}}'"],
       });
-      expect(bootstrap).toMatchObject({ exitCode: 0, stdout: "node|vfs\n" });
+      expect(bootstrap.exitCode).toBe(0);
+      // The nested daemon now prefers fuse-overlayfs and falls back to vfs when the container has no
+      // FUSE, so the assertion binds the driver the daemon reports to the driver the bootstrap
+      // recorded rather than to one literal. A mismatch means a host silently fell back, which is
+      // what an operator needs to see.
+      const reported = /^node\|(vfs|fuse-overlayfs)\n$/.exec(bootstrap.stdout)?.[1];
+      expect(reported).toBeDefined();
+      const recorded = await runtime.exec(workspace, {
+        command: "cat",
+        args: ["/workspace/.facility/storage-driver"],
+      });
+      expect(recorded.stdout.trim()).toBe(reported);
       const write = await runtime.exec(workspace, {
         command: "sh",
         args: [
