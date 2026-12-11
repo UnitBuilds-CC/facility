@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { access, chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { PACKAGE_NAME, publishTarball, registryState } from "./release.mjs";
@@ -33,7 +33,7 @@ async function fixture(t) {
     join(packageDir, "lifecycle.mjs"),
     "import { writeFileSync } from 'node:fs';\nwriteFileSync(process.env.RELEASE_LIFECYCLE_MARKER, 'ran');\n",
   );
-  execFileSync("tar", ["-czf", tarball, "-C", root, "package"]);
+  execFileSync("tar", ["-czf", basename(tarball), "package"], { cwd: root });
 
   t.after(async () => {
     await rm(root, { recursive: true, force: true });
