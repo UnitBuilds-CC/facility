@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const PACKAGE_NAME = "@theagilemonkeys/facility";
@@ -129,7 +129,12 @@ export function inspectTarball(tarball, { exec = execFileSync } = {}) {
   let manifest;
   try {
     manifest = JSON.parse(
-      exec("tar", ["-xOf", absolute, "package/package.json"], { encoding: "utf8" }),
+      // tar from Git for Windows parses a drive-letter colon as a remote host ("Cannot connect to C:"),
+      // so the archive is addressed relative to its directory and no colon reaches argv.
+      exec("tar", ["-xOf", basename(absolute), "package/package.json"], {
+        encoding: "utf8",
+        cwd: dirname(absolute),
+      }),
     );
   } catch (error) {
     throw new Error(`cannot read package/package.json from ${absolute}: ${error.message}`);
