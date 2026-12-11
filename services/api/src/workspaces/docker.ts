@@ -13,6 +13,7 @@ import {
   type PreviewEndpoint,
   persistentWorkspaceEnvironment,
   previewGatewayPorts,
+  resolveWorkspaceCwd,
   validateWorkspacePorts,
   type WorkspaceCommand,
   type WorkspaceCommandResult,
@@ -156,7 +157,7 @@ export class DockerWorkspaceRuntime implements WorkspaceRuntime {
       AttachStderr: true,
       Tty: false,
       User: "node",
-      WorkingDir: workspaceCwd(command.cwd),
+      WorkingDir: resolveWorkspaceCwd("/workspace", command.cwd),
       Env: Object.entries({
         ...persistentWorkspaceEnvironment(),
         ...(workspace.environment ?? {}),
@@ -533,17 +534,6 @@ function workspaceBootstrapCommand(input: CreateWorkspace) {
     "touch /workspace/.facility/runtime-ready",
     "exec sleep infinity",
   ].join("\n");
-}
-
-function workspaceCwd(value = "/workspace"): string {
-  const candidate = value.startsWith("/") ? value : `/workspace/${value}`;
-  if (candidate !== "/workspace" && !candidate.startsWith("/workspace/")) {
-    throw new WorkspaceRuntimeError(
-      "workspace_path_invalid",
-      "command cwd must be inside /workspace",
-    );
-  }
-  return candidate;
 }
 
 function isDockerNotFound(error: unknown) {

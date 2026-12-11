@@ -64,6 +64,62 @@ describe("Vercel persistent workspace runtime", () => {
     expect(sandbox.asUser).not.toHaveBeenCalled();
   });
 
+  it.each([
+    "../etc",
+    "/workspace/../etc",
+    "/workspace-evil",
+    "/etc",
+  ])("rejects the escaping working directory %s before submitting a pinned command", async (cwd) => {
+    const sandbox = fakeSandbox();
+    const runCommand = vi.fn();
+    sandbox.currentSession = () => ({
+      sessionId: "session_current",
+      getCommand: vi.fn(),
+      runCommand,
+    });
+    sandboxApi.get.mockResolvedValue(sandbox);
+    await expect(
+      new VercelWorkspaceRuntime().exec(
+        {
+          id: sandbox.name,
+          externalRef: sandbox.name,
+          volumeRef: "snap_retained",
+          image: "runner:retained",
+          expectedComputeRef: "session_current",
+        },
+        { command: "true", cwd },
+      ),
+    ).rejects.toMatchObject({ code: "workspace_path_invalid" });
+    expect(runCommand).not.toHaveBeenCalled();
+    expect(sandbox.asUser).not.toHaveBeenCalled();
+  });
+
+  it("keeps a working directory inside the workspace unchanged", async () => {
+    const sandbox = fakeSandbox();
+    const runCommand = vi
+      .fn()
+      .mockResolvedValue({ logs: async function* () {}, wait: async () => ({ exitCode: 0 }) });
+    sandbox.currentSession = () => ({
+      sessionId: "session_current",
+      getCommand: vi.fn(),
+      runCommand,
+    });
+    sandboxApi.get.mockResolvedValue(sandbox);
+    await new VercelWorkspaceRuntime().exec(
+      {
+        id: sandbox.name,
+        externalRef: sandbox.name,
+        volumeRef: "snap_retained",
+        image: "runner:retained",
+        expectedComputeRef: "session_current",
+      },
+      { command: "true", cwd: "repos/acme/app" },
+    );
+    expect(runCommand).toHaveBeenCalledWith(
+      expect.objectContaining({ cwd: "/workspace/repos/acme/app" }),
+    );
+  });
+
   it("never stops or executes on a replacement session through an old compute target", async () => {
     const sandbox = fakeSandbox();
     sandboxApi.get.mockResolvedValue(sandbox);
