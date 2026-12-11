@@ -45,7 +45,8 @@ or missing behavior before the fix when practical.
 `markdown-links`, and `markdown-tables`. The last one keeps pipe tables renderable, because GitHub
 counts a `|` inside an inline code span as a cell separator and ends a table at the first line that is
 not a row. Both mistakes leave the text readable in an editor while turning the table into a
-paragraph on the rendered page, so nothing but a check notices them.
+paragraph on the rendered page, so nothing but a check notices them. Windows checkouts are judged by
+the same rules as Linux ones.
 
 ## Database integration tests
 

@@ -56,7 +56,11 @@ function looksLikeRow(line) {
  * Returns `{ line, message }` with 1-based line numbers.
  */
 export function findTableViolations(text) {
-  const lines = String(text).replace(/\r\n?/g, "\n").split("\n");
+  // No line-ending normalisation: every predicate below either trims the line or
+  // anchors at its start, so a `|`-terminated row carrying a trailing CR behaves
+  // identically. The CRLF case is pinned by a test rather than by a defensive
+  // rewrite that nothing was able to observe.
+  const lines = String(text).split("\n");
   const insideFence = [];
   let fence = false;
   for (const line of lines) {
