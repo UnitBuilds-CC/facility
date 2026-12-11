@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, type rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { removeTempTree } from "./support/temp-tree.js";
+import { assertTempTreeRoot, removeTempTree } from "./support/temp-tree.js";
 
 type Stub = { remove: typeof rm; calls: () => number };
 
@@ -51,5 +51,35 @@ describe("removeTempTree", () => {
     await removeTempTree(root, { attempts: 3, delayMs: 1 });
     await expect(stat(root)).rejects.toMatchObject({ code: "ENOENT" });
     await expect(removeTempTree(root, { attempts: 3, delayMs: 1 })).resolves.toBeUndefined();
+  });
+});
+
+// The helper deletes recursively and retries, so an unchecked path is not a single accident but a loop of them.
+describe("temp tree containment", () => {
+  it("refuses a directory outside the temp root without calling remove", async () => {
+    const stub = stubRemoval([]);
+    await expect(
+      removeTempTree(process.cwd(), { remove: stub.remove, allowedRoot: tmpdir() }),
+    ).rejects.toThrow(/not a directory below the temp root/);
+    expect(stub.calls()).toBe(0);
+    expect(() => assertTempTreeRoot(process.cwd(), tmpdir())).toThrow();
+  });
+
+  it("refuses the temp root itself, which a prefix test would wave through", () => {
+    expect(() => assertTempTreeRoot(tmpdir(), tmpdir())).toThrow();
+    expect(() =>
+      assertTempTreeRoot(`${tmpdir()}${process.platform === "win32" ? "\\" : "/"}`, tmpdir()),
+    ).toThrow();
+  });
+
+  it("refuses a sibling whose name starts with the temp root", () => {
+    const base = tmpdir();
+    expect(() => assertTempTreeRoot(`${base}-elsewhere`, base)).toThrow();
+  });
+
+  it("accepts a created directory below the temp root", async () => {
+    const root = await mkdtemp(join(tmpdir(), "facility-temp-tree-"));
+    expect(() => assertTempTreeRoot(root, tmpdir())).not.toThrow();
+    await removeTempTree(root, { attempts: 2, delayMs: 1 });
   });
 });
