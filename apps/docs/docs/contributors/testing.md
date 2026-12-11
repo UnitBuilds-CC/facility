@@ -39,6 +39,14 @@ node guards/run.mjs
 Use a package's own `package.json` for additional scripts. A focused command should fail for the bug
 or missing behavior before the fix when practical.
 
+## Repository guards
+
+`node guards/run.mjs` runs every non-underscore file in `guards/` as one status: `actions-pinned`,
+`markdown-links`, and `markdown-tables`. The last one keeps pipe tables renderable, because GitHub
+counts a `|` inside an inline code span as a cell separator and ends a table at the first line that is
+not a row. Both mistakes leave the text readable in an editor while turning the table into a
+paragraph on the rendered page, so nothing but a check notices them.
+
 ## Database integration tests
 
 Database, API authorization, story lifecycle, cost, budget, webhook, and credential behavior belong
