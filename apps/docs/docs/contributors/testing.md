@@ -22,6 +22,17 @@ references, executes repository guards, and audits dependencies at all configure
 Do not weaken, skip, delete, or reclassify an existing test or guard to obtain a pass. Fix the
 behavior or explain a genuine external blocker.
 
+### Windows and the `pnpm` launcher
+
+`pnpm verify` spawns `pnpm` once per stage. Node does not apply `PATHEXT`, and it refuses `.cmd` files unless a
+shell is requested, so on Windows those spawns fail with `ENOENT` before any stage runs. The gate therefore
+spawns through a shell on Windows only, and rejects any stage argument that is not a plain token, so an unsafe
+value cannot reach the shell.
+
+Set `FACILITY_SPAWN_SHELL=0` to restore the literal spawn and reproduce the pre-fix failure, which is the quickest
+way to tell a launcher problem apart from a real stage failure. The variable is read by the `scripts/` gate helpers
+and is ignored on Linux and macOS, where no shell is used.
+
 ## Focused commands
 
 ```bash
