@@ -684,8 +684,9 @@ export function workspaceBootstrapCommand(
     rm -f /var/run/docker.pid /var/run/docker.sock
     rm -rf /var/run/docker/containerd
     storage=vfs
+    # Keep vfs for existing vfs data roots so recreated/woken workspaces retain pulled images (#560).
     # Use -c rather than -e: mounting an absent host device leaves a directory at that path.
-    if [ -c /dev/fuse ] && command -v fuse-overlayfs >/dev/null 2>&1; then storage=fuse-overlayfs; fi
+    if [ ! -d /workspace/.facility/docker/vfs ] && [ -c /dev/fuse ] && command -v fuse-overlayfs >/dev/null 2>&1; then storage=fuse-overlayfs; fi
     printf '%s\\n' "$storage" > /workspace/.facility/storage-driver
     nohup dockerd --host=unix:///var/run/docker.sock --exec-root="/var/run/facility-docker-$docker_boot_id" --data-root=/workspace/.facility/docker --storage-driver="$storage" >/workspace/.facility/dockerd.log 2>&1 &
   fi

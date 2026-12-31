@@ -125,7 +125,9 @@ Both workspace providers start the nested daemon on a copy-on-write store when t
 `fuse-overlayfs`, which the workspace image already ships, when `/dev/fuse` is a character device and the
 helper is installed, and falls back to `vfs` otherwise, so a host without FUSE keeps starting. A directory
 or ordinary file at that path does not count: mounting a host device that is absent leaves one there, and
-the daemon cannot open it. The driver
+the daemon cannot open it. An existing workspace volume that already contains
+`/workspace/.facility/docker/vfs` keeps `vfs` across container recreation or wake so previously
+pulled images remain usable instead of being orphaned and re-pulled. The driver
 actually selected is written to `/workspace/.facility/storage-driver` before the daemon launches. A
 workspace that fell back therefore reports it from its own volume instead of leaving an operator to infer
 the difference from slow image assembly or unusual disk growth.

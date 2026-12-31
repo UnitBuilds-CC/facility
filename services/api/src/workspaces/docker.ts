@@ -525,11 +525,13 @@ export function workspaceBootstrapCommand(input: CreateWorkspace) {
     "rm -f /var/run/docker.sock",
     // vfs copies every layer, which dominates workspace disk use. The runtime image already ships
     // fuse-overlayfs, so prefer it when the container can actually reach FUSE and keep vfs when it
-    // cannot. The chosen driver is recorded because a silent fallback looks identical to a slow story.
+    // cannot. Keep vfs if /workspace/.facility/docker/vfs already exists so recreated or woken
+    // workspaces retain their pulled images instead of orphaning layers and re-pulling (#560).
+    // The chosen driver is recorded because a silent fallback looks identical to a slow story.
     // The device test is `-c`, not `-e`: mounting a host /dev/fuse that does not exist leaves a
     // directory at that path, which would otherwise select a driver the daemon cannot open.
     "storage=vfs",
-    "if [ -c /dev/fuse ] && command -v fuse-overlayfs >/dev/null 2>&1; then storage=fuse-overlayfs; fi",
+    "if [ ! -d /workspace/.facility/docker/vfs ] && [ -c /dev/fuse ] && command -v fuse-overlayfs >/dev/null 2>&1; then storage=fuse-overlayfs; fi",
     "printf '%s\\n' \"$storage\" > /workspace/.facility/storage-driver",
     'dockerd --host=unix:///var/run/docker.sock --data-root=/workspace/.facility/docker --storage-driver="$storage" >/workspace/.facility/dockerd.log 2>&1 &',
     "attempt=0; until docker info >/dev/null 2>&1; do attempt=$((attempt + 1)); test $attempt -lt 120; sleep 1; done",

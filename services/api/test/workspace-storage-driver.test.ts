@@ -53,6 +53,11 @@ describe.each(providers)("nested storage driver selection: $name", ({ name, buil
     expect(trimmed.some((line) => line.includes("storage=fuse-overlayfs"))).toBe(true);
   });
 
+  it("keeps vfs when an existing vfs data root is already present", () => {
+    const chosen = trimmed.find((line) => line.includes("storage=fuse-overlayfs")) ?? "";
+    expect(chosen).toContain("! -d /workspace/.facility/docker/vfs");
+  });
+
   it("keeps vfs as the fallback so a host without FUSE still starts", () => {
     const probe = trimmed.indexOf("storage=vfs");
     const chosen = trimmed.findIndex((line) => line.includes("storage=fuse-overlayfs"));
