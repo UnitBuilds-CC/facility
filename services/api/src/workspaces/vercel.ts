@@ -17,6 +17,7 @@ import {
   type PreviewEndpoint,
   persistentWorkspaceEnvironment,
   previewGatewayPorts,
+  resolveWorkspaceCwd,
   validateWorkspacePorts,
   type WorkspaceCommand,
   type WorkspaceCommandResult,
@@ -184,7 +185,7 @@ export class VercelWorkspaceRuntime implements WorkspaceRuntime {
       args: journalPath
         ? ["-e", COMMAND_JOURNAL_WRAPPER, journalPath, command.command, ...(command.args ?? [])]
         : command.args,
-      cwd: command.cwd ?? "/workspace",
+      cwd: resolveWorkspaceCwd("/workspace", command.cwd),
       env: { ...persistentWorkspaceEnvironment(), ...(command.env ?? {}) },
       timeoutMs:
         command.timeoutMs === undefined

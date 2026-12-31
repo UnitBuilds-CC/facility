@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { posix } from "node:path";
 import type { WorkspaceDiagnostics } from "./diagnostics.js";
 
 export type WorkspaceProvider = "docker" | "vercel" | "fake";
@@ -241,6 +242,21 @@ export function assertWorkspaceId(id: string): string {
     throw new WorkspaceRuntimeError("workspace_id_invalid", "workspace id is invalid");
   }
   return id;
+}
+
+/**
+ * Resolve a command working directory inside a workspace root.
+ *
+ * Containment is tested on the resolved path. A lexical prefix test on the raw value admits
+ * traversals such as `/workspace/../etc`, which the container then resolves outside the root, so
+ * the guard would reject the paths it names while accepting the ones that escape.
+ */
+export function resolveWorkspaceCwd(root: string, value = root): string {
+  const candidate = posix.resolve(root, value);
+  if (candidate !== root && !candidate.startsWith(`${root}/`)) {
+    throw new WorkspaceRuntimeError("workspace_path_invalid", `command cwd must be inside ${root}`);
+  }
+  return candidate;
 }
 
 export function validateWorkspacePorts(ports: WorkspacePort[] = []): WorkspacePort[] {
