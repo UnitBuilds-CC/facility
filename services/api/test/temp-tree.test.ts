@@ -82,4 +82,15 @@ describe("temp tree containment", () => {
     expect(() => assertTempTreeRoot(root, tmpdir())).not.toThrow();
     await removeTempTree(root, { attempts: 2, delayMs: 1 });
   });
+
+  it("matches a non-existent Windows target regardless of drive-letter case", () => {
+    if (process.platform !== "win32") return;
+    const base = tmpdir();
+    const first = base[0];
+    if (!first) return;
+    const swappedDrive = `${first.toLowerCase() === first ? first.toUpperCase() : first.toLowerCase()}${base.slice(1)}`;
+    expect(() =>
+      assertTempTreeRoot(join(swappedDrive, "facility-temp-tree-drive-case"), base),
+    ).not.toThrow();
+  });
 });

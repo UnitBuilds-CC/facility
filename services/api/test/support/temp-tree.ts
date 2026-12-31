@@ -21,7 +21,10 @@ export function assertTempTreeRoot(root: string, allowedRoot = tmpdir()): void {
     } catch {
       real = resolve(value);
     }
-    return real.replace(/[/\\]+/g, "/").replace(/\/+$/, "");
+    return real
+      .replace(/[/\\]+/g, "/")
+      .replace(/\/+$/, "")
+      .replace(/^([a-zA-Z]):(?=\/|$)/, (_, drive: string) => `${drive.toUpperCase()}:`);
   };
   const base = canonical(allowedRoot);
   const target = canonical(root);
