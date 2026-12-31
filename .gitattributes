@@ -1,0 +1,28 @@
+# Normalise checked-out text so a clone is byte-identical on every platform.
+#
+# The repository has no line-ending policy declared, so a contributor whose git sets
+# core.autocrlf=true receives CRLF text while the stored blobs are LF. That silently breaks
+# three things this repository depends on:
+#
+#   1. `biome check .` leaves lineEnding at its LF default and includes apps/**, services/**,
+#      packages/**, runner/** and infra/**, so every file is reported as misformatted and
+#      `pnpm verify` stage 1 cannot run on such a checkout.
+#   2. services/api/test/fixtures/reference-project/{api,app}/items are extension-less busybox
+#      CGI scripts. workspace-runtime.integration.test.ts reads them with readFile() and writes
+#      them into the workspace, so a CRLF shebang is copied byte-for-byte into the container and
+#      the /cgi-bin/items preview assertion cannot pass.
+#   3. runner/Dockerfile and the Dockerfile.* fixtures are copied or built from the working tree,
+#      where a trailing CR inside a continued RUN instruction changes the command.
+#
+# Text stays LF in the object store; this only fixes what a checkout writes.
+* text=auto eol=lf
+
+# Interpreter-sensitive and build-sensitive inputs, explicit so a future merge cannot re-detect
+# them as binary or as a platform-default text type.
+Dockerfile* text eol=lf
+*.patch text eol=lf
+
+# Font and image assets: never a text conversion, never a renormalisation diff.
+*.woff2 binary -diff
+*.png binary -diff
+*.svg text eol=lf
